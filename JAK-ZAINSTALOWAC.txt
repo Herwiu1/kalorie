@@ -1,0 +1,11 @@
+Kalorie z karty - wersja offline
+
+1. Wrzuc wszystkie pliki z tego folderu (bez zmian nazw) na darmowy hosting stron,
+   np. GitHub Pages albo Netlify. Strona musi miec adres https://.
+2. Otworz ten adres na iPhonie w Safari.
+3. Udostepnij -> Do ekranu poczatkowego.
+4. Otworz aplikacje z ikony raz z internetem. Od tej chwili dziala bez internetu,
+   a dane zostaja w pamieci telefonu.
+
+Dane sa tylko na tym telefonie. W zakladce Katalog -> Kopia zapasowa calego katalogu
+zapisuj kopie po wiekszych zmianach.
