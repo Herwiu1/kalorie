@@ -139,6 +139,15 @@ input.bad{border-color:var(--ac)}
 .panel .hint{margin-bottom:4px}
 .pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .lbl{margin:14px 0 0;font-size:14px;font-weight:700}
+.fv{flex:none;width:34px;height:40px;margin:-6px;padding:0;border:0;background:none;color:var(--mu);font-size:23px;line-height:1}
+.fv.on{color:var(--f)}
+.fvm{color:var(--f)}
+.fvs{background:var(--card);background:color-mix(in srgb,var(--f) 16%,var(--bg))}
+.fvs .bh{color:var(--tx)}
+.chips button.fvb{border-color:var(--f)}
+.chips button.fvb.on{background:var(--f);border-color:var(--f);color:#16222e}
+#lfavh{margin:4px 0 0 26px}
+.sgn{margin:0 0 10px}
 #lgrp{margin-top:8px}
 #lgnote{margin:10px 0 0}
 .pre button{border:1.5px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:999px;padding:8px 12px;font-size:14px;font-weight:650}
@@ -172,6 +181,8 @@ input.bad{border-color:var(--ac)}
     <div id="lgw" hidden><p class="lbl">Z których grup dobierać</p><div id="lgrp" class="pre"></div></div>
     <label class="ck" id="lallw"><input type="checkbox" id="lall">Uwzględnij napoje, sosy i desery</label>
     <p id="lgnote" class="hint" hidden>Propozycje powstaną tylko z zaznaczonych grup. Nie muszą zawierać czegoś z każdej z nich.</p>
+    <label class="ck" id="lfavw" hidden><input type="checkbox" id="lfav"><span>Uwzględnij ulubione <span class="fvm">★</span><span id="lfavc"></span></span></label>
+    <p id="lfavh" class="hint"></p>
     <div class="row"><button id="lgo">Dobierz</button></div>
     <p id="lmsg" class="fmsg" role="status"></p>
     <div id="lres"></div>
@@ -287,7 +298,7 @@ try{var d=JSON.parse(localStorage.getItem(K));if(d&&Array.isArray(d.rs))S=Object
 var $=function(id){return document.getElementById(id)};
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 var uid=function(){return Math.random().toString(36).slice(2,9)};
-var APP_VER='1.6',storeOK=true,lastCat=null,undoS=null,toastT=0,tgtSel=null,ordOpen=false;
+var APP_VER='1.7',storeOK=true,lastCat=null,undoS=null,toastT=0,tgtSel=null,ordOpen=false;
 try{localStorage.setItem('kalorie-test','1');localStorage.removeItem('kalorie-test')}catch(e){storeOK=false}
 var save=function(){
   var ck=catKey();if(lastCat!==null&&ck!==lastCat)S.ch=Date.now();lastCat=ck;S.v=2;
@@ -352,12 +363,12 @@ function drawOrder(){
     var base=fx||fn?r.items.filter(function(i){return(!fx||i.k<=fx)&&(!fn||i.p>=fn)}):r.items;
     var L=words.length?base.filter(function(i){var t=norm(i.n+' '+(i.g||''));return words.every(function(w){return t.indexOf(w)>-1})}):base;
     var card=function(i,x){var n=o[i.id]||0;
-      return '<div class="it'+(n?' on':'')+'"><div class="in"><b>'+esc(i.n)+'</b><small>'+(x||'')+line(i)+oddTag(i)+(i.stale?'<span class="tag">Nie ma w ostatnio wgranej tabeli</span>':'')+'</small></div><div class="st">'+(n?'<button data-a="m" data-id="'+i.id+'" aria-label="Mniej">−</button><input class="qn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="done" value="'+n+'" data-id="'+i.id+'" aria-label="Liczba sztuk">':'')+'<button data-a="p" data-id="'+i.id+'" aria-label="Więcej">+</button></div></div>'};
-    var B=words.length?[]:best(base);
-    h=(B.length?'<section class="best" id="og-best"><div class="bh">Najlepszy stosunek białka do kalorii</div><p class="bs">Ranking według gramów białka na 100 kcal. Uwzględnia dania z co najmniej 10 g białka, bez napojów, deserów i sosów.</p>'+B.map(function(x){return card(x.i,'<span class="pr">'+fmt(x.q)+' g białka na 100 kcal</span>'+(x.i.g?'<span class="pg">'+esc(x.i.g)+'</span>':''))}).join('')+'</section>':'')+
+      return '<div class="it'+(n?' on':'')+'"><button class="fv'+(i.fav?' on':'')+'" data-a="f" data-id="'+i.id+'" aria-pressed="'+(i.fav?'true':'false')+'" aria-label="'+(i.fav?'Usuń z ulubionych':'Dodaj do ulubionych')+'">'+(i.fav?'★':'☆')+'</button><div class="in"><b>'+esc(i.n)+'</b><small>'+(x||'')+line(i)+oddTag(i)+(i.stale?'<span class="tag">Nie ma w ostatnio wgranej tabeli</span>':'')+'</small></div><div class="st">'+(n?'<button data-a="m" data-id="'+i.id+'" aria-label="Mniej">−</button><input class="qn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="done" value="'+n+'" data-id="'+i.id+'" aria-label="Liczba sztuk">':'')+'<button data-a="p" data-id="'+i.id+'" aria-label="Więcej">+</button></div></div>'};
+    var B=words.length?[]:best(base),FV=words.length?[]:base.filter(function(i){return i.fav});
+    h=(FV.length?'<section class="best fvs" id="og-fav"><div class="bh"><span class="fvm">★</span> Ulubione</div>'+FV.map(function(i){return card(i,i.g?'<span class="pg">'+esc(i.g)+'</span>':'')}).join('')+'</section>':'')+(B.length?'<section class="best" id="og-best"><div class="bh">Najlepszy stosunek białka do kalorii</div><p class="bs">Ranking według gramów białka na 100 kcal. Uwzględnia dania z co najmniej 10 g białka, bez napojów, deserów i sosów.</p>'+B.map(function(x){return card(x.i,'<span class="pr">'+fmt(x.q)+' g białka na 100 kcal</span>'+(x.i.g?'<span class="pg">'+esc(x.i.g)+'</span>':''))}).join('')+'</section>':'')+
       (L.length?byGroup(L,function(i){return card(i)},'og')
       :'<p class="empty">'+(r.items.length?(words.length?'Nic nie pasuje do wyszukiwania.':'Żadna pozycja nie spełnia filtrów. Zmień je albo wyczyść.'):'Ta restauracja nie ma jeszcze pozycji. Zaimportuj tabelę w zakładce Katalog.')+'</p>');
-    if(!words.length){var gs=groupsOf(L);if(gs.length>1)chips=(B.length?'<button class="b" data-to="og-best">Najlepsze białko</button>':'')+gs.map(function(g,ix){return '<button data-to="og'+ix+'">'+esc(g||'Pozostałe')+'</button>'}).join('')}
+    if(!words.length){var gs=groupsOf(L);if(gs.length>1)chips=(FV.length?'<button class="fvb" data-to="og-fav">★ Ulubione</button>':'')+(B.length?'<button class="b" data-to="og-best">Najlepsze białko</button>':'')+gs.map(function(g,ix){return '<button data-to="og'+ix+'">'+esc(g||'Pozostałe')+'</button>'}).join('')}
   }
   $('olist').innerHTML=h;var cs=$('chips');if(cs.dataset.k!==chips){cs.innerHTML=chips;cs.dataset.k=chips;cs.scrollLeft=0;chipOn=null}cs.hidden=!chips||tab!=='order';
   if(chips)requestAnimationFrame(function(){if(chipOn)setChip(chipOn,false);spy()});
@@ -375,13 +386,14 @@ function drawFlt(){
 function setFlt(k,v){S.flt=S.flt||{};if(v>0)S.flt[k]=v;else delete S.flt[k];save();drawOrder()}
 function togglePanel(id,btn){var p=$(id),open=p.hidden;['limp','fltp'].forEach(function(x){$(x).hidden=true});['tlim','tflt'].forEach(function(x){$(x).classList.remove('on');$(x).setAttribute('aria-expanded','false')});
   if(open){p.hidden=false;$(btn).classList.add('on');$(btn).setAttribute('aria-expanded','true')}drawFlt();setHH()}
-function suggest(items,T,all,groups){
+var FAVW=0.08;
+function suggest(items,T,all,groups,fav){
   var cap=T.k*1.05+10;
   var DRINK=/lemonad|lemoniad|cola(?![a-z])|pepsi|7 ?up|mirinda|fanta|sprite|lipton|ice ?tea|herbat|(^|[^a-z])tea(?![a-z])|coffee|(^|[^a-ząćęłńóśźż])kaw[ay](?![a-ząćęłńóśźż])|latte|cappucc|espresso|frapp|juice|\bsok|woda|water|napój|napoj|drink|smoothie|bubble|shake|koktajl|mleko|milk/i;
   var SWEET=/deser|lody|mcflurry|sundae|ciast|churros|muffin|donut|pączek|szarlotk|cinnamon|twist|pancake|cookie|brownie/i;
-  var pool=items.filter(function(i){var t=i.n+' '+(i.g||'');if(i.stale||odd(i)||!(i.k>0)||i.k>cap)return false;
-    if(groups&&groups.length)return groups.indexOf(i.g||'')>-1&&(!/^(sos|dip|ketchup|majonez)(?![a-ząćęłńóśźż])/i.test(i.n)||/sos|dip/i.test(i.g||''));
-    return all||(i.k>=50&&!NOFOOD.test(i.g||'')&&!NONAME.test(i.n)&&!DRINK.test(t)&&!SWEET.test(t))});
+  var pool=items.filter(function(i){var t=i.n+' '+(i.g||''),F=fav&&i.fav;if(i.stale||odd(i)||!(i.k>0)||i.k>cap)return false;
+    if(groups&&groups.length)return groups.indexOf(i.g||'')>-1&&(F||!/^(sos|dip|ketchup|majonez)(?![a-ząćęłńóśźż])/i.test(i.n)||/sos|dip/i.test(i.g||''));
+    return F||all||(i.k>=50&&!NOFOOD.test(i.g||'')&&!NONAME.test(i.n)&&!DRINK.test(t)&&!SWEET.test(t))});
   // size variants of one product (4 szt. / 1 szt., małe / duże) are not combined with each other
   var vk={};pool.forEach(function(i){vk[i.id]=(i.g||'')+'|'+norm(i.n).replace(/\([^)]*\)/g,' ').replace(/\d+([.,]\d+)?\s*(szt\.?|sztuk[ai]?|pc'?s|g|ml|l)?(?![a-z])/g,' ').replace(/(^|[^a-z])(male|maly|mala|srednie|sredni|srednia|duze|duzy|duza|xl|small|medium|large|regular|big)(?![a-z])/g,' ').replace(/[^a-z]+/g,' ').trim()});
   var sc=function(k,p,f,c){
@@ -391,11 +403,11 @@ function suggest(items,T,all,groups){
     if(T.c!=null){d=(c-T.c)/Math.max(T.c,15);s+=(d>0?1.2:0.6)*d*d}
     return s;
   };
-  var top=[],MAX=400;
+  var top=[],MAX=400,useF=!!fav&&pool.some(function(i){return i.fav});
   var add=function(parts){
-    var k=0,p=0,f=0,c=0;parts.forEach(function(x){k+=x[0].k*x[1];p+=x[0].p*x[1];f+=x[0].f*x[1];c+=x[0].c*x[1]});
+    var k=0,p=0,f=0,c=0,fk=0;parts.forEach(function(x){k+=x[0].k*x[1];p+=x[0].p*x[1];f+=x[0].f*x[1];c+=x[0].c*x[1];if(x[0].fav)fk+=x[0].k*x[1]});
     if(k>cap)return;
-    var s=sc(k,p,f,c);if(top.length>=MAX&&s>=top[top.length-1].s)return;
+    var s=sc(k,p,f,c);if(useF)s+=FAVW*(1-fk/k);if(top.length>=MAX&&s>=top[top.length-1].s)return;
     var o={parts:parts,t:{k:k,p:p,f:f,c:c},s:s},j=top.length;while(j>0&&top[j-1].s>s)j--;top.splice(j,0,o);if(top.length>MAX)top.pop();
   };
   pool.forEach(function(i){var mq=Math.min(20,Math.floor(cap/i.k));for(var q=1;q<=mq;q++)add([[i,q]])});
@@ -406,11 +418,15 @@ function suggest(items,T,all,groups){
     pool.forEach(function(i){if(vk[sd.parts[0][0].id]!==vk[i.id]&&vk[sd.parts[1][0].id]!==vk[i.id])add(sd.parts.concat([[i,1]]))});
   });
   var out=[],N=5;
-  top.forEach(function(x){x.main=x.parts.slice().sort(function(m,n){return n[0].k*n[1]-m[0].k*m[1]})[0][0].id;x.ids=x.parts.map(function(m){return m[0].id}).sort().join()});
-  for(var z=0;z<top.length&&out.length<N;z++){var x=top[z];if(!out.some(function(y){return y.main===x.main||y.ids===x.ids}))out.push(x)}
-  for(z=0;z<top.length&&out.length<N;z++){var x2=top[z];if(out.indexOf(x2)<0&&!out.some(function(y){return y.ids===x2.ids}))out.push(x2)}
+  top.forEach(function(x){var nf=useF?x.parts.filter(function(m){return !m[0].fav}):[];x.fav=useF&&nf.length<x.parts.length;x.fk=x.fav?x.parts.filter(function(m){return m[0].fav}).map(function(m){return m[0].id}).sort().join():'';x.main=(nf.length?nf:x.parts).slice().sort(function(m,n){return n[0].k*n[1]-m[0].k*m[1]})[0][0].id;x.ids=x.parts.map(function(m){return m[0].id}).sort().join()});
+  // greedy pick: closest first, one main dish per proposal; the same favourite again costs a little, so several favourites take turns
+  while(out.length<N){var bx=null,bv=Infinity;
+    top.forEach(function(x){if(out.some(function(y){return y===x||y.main===x.main||y.ids===x.ids}))return;
+      var v=x.s+(x.fk?FAVW*0.1*out.filter(function(y){return y.fk===x.fk}).length:0);if(v<bv){bv=v;bx=x}});
+    if(!bx)break;out.push(bx)}
+  for(var z=0;z<top.length&&out.length<N;z++){var x2=top[z];if(out.indexOf(x2)<0&&!out.some(function(y){return y.ids===x2.ids}))out.push(x2)}
   out.sort(function(a,b){return a.s-b.s});
-  return{out:out,pool:pool.length};
+  return{out:out,pool:pool.length,fav:useF};
 }
 var LG=[];
 function limSel(){var r=cur();if(!r)return[];var gs=groupsOf(r.items);return((S.limG||{})[r.id]||[]).filter(function(g){return gs.indexOf(g)>-1})}
@@ -419,6 +435,10 @@ function drawLimGroups(){
   $('lgw').hidden=gs.length<2;
   if(gs.length>=2)$('lgrp').innerHTML='<button data-gi="-1"'+(sel.length?'':' class="on"')+'>Wszystkie</button>'+gs.map(function(g,ix){return '<button data-gi="'+ix+'"'+(sel.indexOf(g)>-1?' class="on"':'')+'>'+esc(g)+'</button>'}).join('');
   var on=gs.length>=2&&sel.length>0;$('lallw').hidden=on;$('lgnote').hidden=!on;
+  var nf=r?r.items.filter(function(i){return i.fav&&!i.stale}).length:0,fo=S.limF!==false;
+  $('lfavw').hidden=!nf;$('lfav').checked=fo;$('lfavc').textContent=nf?' ('+nf+')':'';
+  $('lfavh').textContent=!r||!r.items.length?'':!nf?'Oznacz ulubione gwiazdką ☆ przy pozycji na liście, a dobieranie będzie mogło je preferować.':fo?'Propozycje z ulubionymi będą na początku, jeśli dobrze pasują do limitu.':'Dobór neutralny: tylko według kalorii i makro.';
+  $('lfavh').hidden=!$('lfavh').textContent;
 }
 var FIELDS=['fn','fg','fk','fp','ff','fc'];
 function fmsg(t){$('fmsg').textContent=t||''}
@@ -445,7 +465,7 @@ function drawCat(){
   $('oddbar').hidden=!nOdd;
   if(nOdd){$('oddbar').querySelector('span').textContent='Do sprawdzenia: '+pl(nOdd,'pozycja','pozycje','pozycji')+'. Kalorie nie zgadzają się z białkiem, tłuszczem i węglowodanami. Stuknij pozycję, żeby ją poprawić.';$('oddf').textContent=oddOnly?'Pokaż wszystkie':'Pokaż tylko te'}
   $('clist').innerHTML=r?byGroup(oddOnly?r.items.filter(odd):r.items,function(i){
-    return '<div class="it"><button class="cit" data-edit="'+i.id+'"><div class="in"><b>'+esc(i.n)+'</b><small>'+line(i)+oddTag(i)+(i.stale?'<span class="tag">Nie ma w ostatnio wgranej tabeli</span>':'')+'</small></div></button></div>'}):'';
+    return '<div class="it"><button class="cit" data-edit="'+i.id+'"><div class="in"><b>'+(i.fav?'<span class="fvm" aria-label="Ulubiona">★</span> ':'')+esc(i.n)+'</b><small>'+line(i)+oddTag(i)+(i.stale?'<span class="tag">Nie ma w ostatnio wgranej tabeli</span>':'')+'</small></div></button></div>'}):'';
   drawTgt();drawStale();drawBk();
   $('ver').textContent='Kalorie z karty, wersja '+APP_VER;
 }
@@ -509,6 +529,8 @@ $('rs').onchange=function(e){SUG=[];$('lres').innerHTML='';$('lmsg').textContent
 $('q').oninput=drawOrder;
 function qty(e){
   var b=e.target.closest('button[data-a]');if(!b)return;
+  if(b.dataset.a==='f'){var r=cur(),it=r&&r.items.find(function(i){return i.id===b.dataset.id});if(!it)return;
+    if(it.fav)delete it.fav;else it.fav=1;save();drawOrder();return}
   var o=S.order[S.cur]=S.order[S.cur]||{},id=b.dataset.id;
   o[id]=Math.max(0,(o[id]||0)+(b.dataset.a==='p'?1:-1));
   if(!o[id])delete o[id];
@@ -566,19 +588,22 @@ $('lgo').onclick=function(){
   if(!(T.k>0)){$('lk').classList.add('bad');$('lmsg').textContent='Wpisz, ile kalorii Ci zostało.';return}
   S.lim=T;save();
   var gsel=$('lgw').hidden?[]:limSel();
-  var res=suggest(r.items,{k:T.k,p:T.p!=null?T.p:null,f:T.f!=null?T.f:null,c:T.c!=null?T.c:null},$('lall').checked,gsel);
+  var wantF=!$('lfavw').hidden&&$('lfav').checked;
+  var res=suggest(r.items,{k:T.k,p:T.p!=null?T.p:null,f:T.f!=null?T.f:null,c:T.c!=null?T.c:null},$('lall').checked,gsel,wantF);
   SUG=res.out;
   if(!SUG.length){$('lmsg').textContent=(gsel.length?'Nic z zaznaczonych grup':'Nic z menu „'+r.name+'”')+' nie mieści się w '+fmt(T.k)+' kcal.';return}
   $('lmsg').textContent='';
   var sgn=function(x,u){x=Math.round(x*10)/10;return(x>0?'+':x<0?'−':'')+fmt(Math.abs(x))+(u||'')};
-  $('lres').innerHTML=SUG.map(function(x,ix){
+  var nfu=SUG.filter(function(x){return x.fav}).length;
+  $('lres').innerHTML=(wantF&&!nfu?'<p class="hint sgn">Żadna ulubiona pozycja nie pasuje do tego limitu'+(gsel.length?' i zaznaczonych grup':'')+', więc propozycje są bez nich.</p>':'')+SUG.map(function(x,ix){
     var t=x.t,d=['kcal '+sgn(t.k-T.k)];
     if(T.p!=null)d.push('B '+sgn(t.p-T.p,' g'));if(T.f!=null)d.push('T '+sgn(t.f-T.f,' g'));if(T.c!=null)d.push('W '+sgn(t.c-T.c,' g'));
-    return '<div class="sug"><h4>Propozycja '+(ix+1)+'</h4><ul>'+x.parts.map(function(m){return '<li>'+m[1]+'× '+esc(m[0].n)+'</li>'}).join('')+'</ul>'+
+    return '<div class="sug"><h4>Propozycja '+(ix+1)+'</h4><ul>'+x.parts.map(function(m){return '<li>'+m[1]+'× '+esc(m[0].n)+(m[0].fav?' <span class="fvm" aria-label="ulubiona">★</span>':'')+'</li>'}).join('')+'</ul>'+
       '<div class="tot">'+fmt(Math.round(t.k))+' kcal, B '+fmt(Math.round(t.p*10)/10)+' g, T '+fmt(Math.round(t.f*10)/10)+' g, W '+fmt(Math.round(t.c*10)/10)+' g</div>'+
       '<p class="dif">Różnica do limitu: '+d.join(', ')+'</p><div class="row"><button data-sug="'+ix+'">Dodaj do zamówienia</button></div></div>';
   }).join('');
 };
+$('lfav').onchange=function(){S.limF=this.checked;save();drawLimGroups();if(SUG.length||$('lmsg').textContent||$('lres').innerHTML)$('lgo').click()};
 $('lgrp').onclick=function(e){
   var b=e.target.closest('button[data-gi]');if(!b)return;var r=cur();if(!r)return;
   S.limG=S.limG||{};var sel=limSel(),gi=+b.dataset.gi;
@@ -670,7 +695,7 @@ function getTarget(){
 function doImport(items){
   var before=JSON.stringify(S),r=getTarget();if(!r)return false;
   var mode=document.querySelector('input[name=mode]:checked').value,add=0,upd=0;
-  if(mode==='replace'){r.items=items.map(function(x){x.id=uid();return x});add=items.length;delete S.order[r.id]}
+  if(mode==='replace'){var fv={};r.items.forEach(function(i){if(i.fav)fv[i.n.toLowerCase()]=1});r.items=items.map(function(x){x.id=uid();if(fv[x.n.toLowerCase()])x.fav=1;return x});add=items.length;delete S.order[r.id]}
   else{
     var seen={};
     items.forEach(function(x){
@@ -744,7 +769,7 @@ var STANDALONE=window.self===window.top&&location.protocol!=='file:';
 if(!STANDALONE)$('bksave').hidden=true;
 var bkmsg=function(t,er){var m=$('bkmsg');m.textContent=t||'';m.style.color=er?'var(--ac)':''};
 var today=function(){var d=new Date(),z=function(n){return(n<10?'0':'')+n};return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
-function bkData(){return JSON.stringify({app:'kalorie-z-karty',v:1,zapisano:today(),restauracje:S.rs.map(function(r){return{nazwa:r.name,pozycje:r.items.map(function(i){var o={n:i.n,g:i.g||'',k:i.k,p:i.p,f:i.f,c:i.c};if(i.ok)o.ok=1;return o})}})})}
+function bkData(){return JSON.stringify({app:'kalorie-z-karty',v:1,zapisano:today(),restauracje:S.rs.map(function(r){return{nazwa:r.name,pozycje:r.items.map(function(i){var o={n:i.n,g:i.g||'',k:i.k,p:i.p,f:i.f,c:i.c};if(i.ok)o.ok=1;if(i.fav)o.fav=1;return o})}})})}
 $('bksave').onclick=async function(){
   if(!S.rs.length)return bkmsg('Katalog jest pusty, nie ma czego zapisać.',1);
   var d=bkData(),name='kalorie-kopia-'+today()+'.json';
@@ -761,7 +786,7 @@ $('bkcopy').onclick=function(){
 function parseBk(d){
   var list=d&&(d.restauracje||d.rs);
   if(!Array.isArray(list))return null;
-  return list.map(function(r){return{name:String(r.nazwa||r.name||'').trim(),items:(r.pozycje||r.items||[]).filter(function(i){return i&&i.n}).map(function(i){var o={id:uid(),n:String(i.n),g:String(i.g||''),k:num(i.k),p:num(i.p),f:num(i.f),c:num(i.c)};if(i.ok)o.ok=1;return o})}}).filter(function(r){return r.name});
+  return list.map(function(r){return{name:String(r.nazwa||r.name||'').trim(),items:(r.pozycje||r.items||[]).filter(function(i){return i&&i.n}).map(function(i){var o={id:uid(),n:String(i.n),g:String(i.g||''),k:num(i.k),p:num(i.p),f:num(i.f),c:num(i.c)};if(i.ok)o.ok=1;if(i.fav)o.fav=1;return o})}}).filter(function(r){return r.name});
 }
 $('bkfile').onchange=function(e){var f=e.target.files[0];if(!f)return;var fr=new FileReader();fr.onload=function(){$('bktxt').value=fr.result;bkmsg('Wczytano plik „'+f.name+'”. Kliknij Wczytaj kopię.')};fr.readAsText(f)};
 var armB=false;
@@ -783,7 +808,7 @@ try{if(STANDALONE&&navigator.storage&&navigator.storage.persist)navigator.storag
 
 /* tryb Skrótów: strona otwarta jako data: nie ma pamięci przeglądarki */
 var DANE=document.getElementById('dane'),SKROT=!!DANE,exported='';
-function catKey(){return JSON.stringify(S.rs.map(function(r){return[r.name,r.items.map(function(i){return[i.n,i.g||'',i.k,i.p,i.f,i.c]})]}))}
+function catKey(){return JSON.stringify(S.rs.map(function(r){return[r.name,r.items.map(function(i){return[i.n,i.g||'',i.k,i.p,i.f,i.c,i.fav?1:0]})]}))}
 function drawBanner(){if(SKROT)$('unsaved').hidden=catKey()===exported}
 function openUrl(u){location.href=u}
 function copyText(t){
