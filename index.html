@@ -215,6 +215,7 @@ input.bad{border-color:var(--ac)}
   <div id="oddbar" class="warn" hidden><span></span><button id="oddf">Pokaż tylko te</button></div>
   <div id="clist"></div>
   <p class="ver" id="ver"></p>
+  <div class="row" id="updrow" hidden><button id="updchk" class="sec">Sprawdź aktualizację</button></div>
 </section>
 </main>
 <div id="sum">
@@ -236,7 +237,7 @@ try{var d=JSON.parse(localStorage.getItem(K));if(d&&Array.isArray(d.rs))S=Object
 var $=function(id){return document.getElementById(id)};
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
 var uid=function(){return Math.random().toString(36).slice(2,9)};
-var APP_VER='1.1',storeOK=true,lastCat=null,undoS=null,toastT=0,tgtSel=null,ordOpen=false;
+var APP_VER='1.2',storeOK=true,lastCat=null,undoS=null,toastT=0,tgtSel=null,ordOpen=false;
 try{localStorage.setItem('kalorie-test','1');localStorage.removeItem('kalorie-test')}catch(e){storeOK=false}
 var save=function(){
   var ck=catKey();if(lastCat!==null&&ck!==lastCat)S.ch=Date.now();lastCat=ck;S.v=2;
@@ -451,14 +452,30 @@ function readFile(f,enc){
 }
 var STOP=/^(tabela|tabele|wartosci|odzywcze|odzywczych|kalorie|kalorii|kalorycznosc|menu|nutrition|nutritional|info|information|alergeny|allergens|skladniki|i|oraz|pl|polska|poland|pdf|csv)$/;
 function nameFromFile(n){
-  var t=n.replace(/\.[^.]+$/,'').split(/[\s_\-]+/).filter(function(w){var k=norm(w).replace(/[^a-z0-9]/g,'');return k&&!STOP.test(k)&&!/^\d+$/.test(k)&&!(/\d/.test(k)&&k.length>=5)});
+  var t=n.replace(/\.[^.]+$/,'').split(/[\s_\-]+/).filter(function(w){var k=norm(w).replace(/[^a-z0-9]/g,'');return k&&!STOP.test(k)&&!/^wartos|odzywcz|kalor|nutri|alergen|allergen|skladnik|^tabel/.test(k)&&!/^\d+$/.test(k)&&!(/\d/.test(k)&&k.length>=5)});
   return t.join(' ').replace(/\s+/g,' ').trim();
 }
 var simKey=function(s){return norm(s).replace(/[^a-z0-9]/g,'')};
 function autoTarget(fname){
-  var sug=nameFromFile(fname);if(!sug)return;
+  var sug=nameFromFile(fname);if(!sug){tgtSel='new';$('tnew').value='';drawTgt();return}
   var k=simKey(sug),r=S.rs.find(function(x){var a=simKey(x.name);return a&&(a===k||(Math.min(a.length,k.length)>=3&&(a.indexOf(k)===0||k.indexOf(a)===0)))});
   if(r)tgtSel=r.id;else{tgtSel='new';$('tnew').value=sug}
+  drawTgt();
+}
+function brandFromText(L){
+  var first=L.filter(function(o){return o.p===1}).slice(0,20).map(function(o){return o.t});
+  var m=null;
+  first.some(function(t){m=t.match(/(?:warto[śs]ci od[żz]ywcze|nutrition information|warto[śs]ci od[żz]ywczych)\s+(.{2,30}?)\s+(?:polska|poland|pl)\b/i)||t.match(/^([A-Z][^\s·|]*(?: [A-Z][^\s·|]*){0,2})\s+(?:polska|poland)$/i);return m});
+  if(!m)return '';
+  var b=m[1].replace(/[®™*]/g,'').trim();
+  if(b===b.toUpperCase()&&b.replace(/[^A-ZĄĆĘŁŃÓŚŹŻ]/g,'').length>4)b=b.toLowerCase().replace(/(^|\s)\S/g,function(c){return c.toUpperCase()});
+  return b;
+}
+function guessBrand(L){
+  if(tgtSel!=='new'||$('tnew').value.trim())return;
+  var b=brandFromText(L);if(!b)return;
+  var k=simKey(b),r=S.rs.find(function(x){return simKey(x.name)===k});
+  if(r)tgtSel=r.id;else $('tnew').value=b;
   drawTgt();
 }
 function getTarget(){
@@ -645,7 +662,7 @@ function labels(t){
   }
   return o;
 }
-var HDR=/^(Produkt|Product|Porcja|Portion|Energia|Energy|Nazwa)\b/i;
+var HDR=/^(Produkt|Product|Porcja|Portion|Energia|Energy|Nazwa)(\s|\/|$)/;
 var EXC=/ENERGIA|TŁUSZCZ|KWASY|NASYCON|WĘGLOWODAN|CUKRY|BŁONNIK|BIAŁKO|^SÓL|TABELA|ALERG|ALLERG|ZAWIERA|MOŻE|ZAPRASZAMY/;
 function isHead(t){return !/[a-ząćęłńóśźż]/.test(t)&&/[A-ZĄĆĘŁŃÓŚŹŻ]{4}/.test(t)&&!EXC.test(t)}
 function pretty(t){t=t.replace(/[®*:]/g,'').trim();return t.charAt(0)+t.slice(1).toLowerCase()}
@@ -660,7 +677,7 @@ async function pageLines(pg){
     L.it.sort(function(a,b){return a.x-b.x});
     var t='',pe=null;
     L.it.forEach(function(i){t+=(pe!==null&&i.x-pe<1?'':' ')+i.s;pe=i.x+i.w});
-    return{t:t.replace(/\s+/g,' ').trim(),y:L.y,x:L.it[0].x,f:L.it[0].f,h:L.it[0].h};
+    return{t:t.replace(/\s+/g,' ').trim(),y:L.y,x:L.it[0].x,f:L.it[0].f,h:L.it[0].h,it:L.it.map(function(i){return{s:i.s,x:i.x}})};
   });
 }
 function score(rows,m){
@@ -687,13 +704,13 @@ function findCols(rows,N){
         if(f===K||c===K||p===K||f===c||f===p||c===p)continue;
         if(pass<2&&!(K<f&&f<c&&c<p))continue;
         var fr=fit(T,K,f,c,p);
-        if(fr>=0.7)cand.push({fr:fr,sk:sk,K:K,f:f,c:c,p:p});
+        if(fr>=0.7)cand.push({fr:fr,sk:sk,K:K,f:f,c:c,p:p,er:T.reduce(function(a,r){return a+Math.abs(r.v[K]-(9*r.v[f]+4*r.v[c]+4*r.v[p]))},0)});
       }
     }
   }
   if(!cand.length)return null;
   var top=Math.max.apply(null,cand.map(function(x){return x.fr}));
-  var b=cand.filter(function(x){return x.fr>=top-0.03}).sort(function(a,b){return b.sk-a.sk})[0];
+  var b=cand.filter(function(x){return x.fr>=top-0.03}).sort(function(a,b){return b.sk-a.sk||a.er-b.er})[0];
   return{k:b.K,f:b.f,c:b.c,p:b.p};
 }
 function findW(rows,N,k){
@@ -706,7 +723,7 @@ function findW(rows,N,k){
   return -1;
 }
 function parseLines(L){
-  var pick=function(mode){return parseCore(L.map(function(o){return Object.assign({},o,{t:o.t.replace(/\u2060/g,mode)})}))};
+  var pick=function(mode){return parseCore(L.map(function(o){return Object.assign({},o,{t:o.t.replace(/\u2060/g,mode),it:o.it&&o.it.map(function(x){return{s:x.s.replace(/\u2060/g,mode),x:x.x}})})}))};
   var a=pick(' ');
   if(!L.some(function(o){return o.t.indexOf('\u2060')>-1}))return a;
   var b=pick(''),sc=function(r){return r?(r.weak?0:100000)+r.ok.length:-1};
@@ -716,15 +733,60 @@ function parseCore(L){
   var I=L.map(function(o){
     var k=o.t.split(' ').filter(function(x){return !/^[•·●▪■]$/.test(x)}),e=k.length;
     while(e>0&&NUM.test(k[e-1]))e--;
-    return{t:k.join(' '),k:k,e:e,r:k.length-e,nn:k.filter(function(x){return NUM.test(x)}).length,x:o.x,y:o.y,h:o.h||8,f:o.f,p:o.p};
+    return{t:k.join(' '),k:k,e:e,r:k.length-e,nn:k.filter(function(x){return NUM.test(x)}).length,x:o.x,y:o.y,h:o.h||8,f:o.f,p:o.p,it:o.it};
   });
   var cnt={};
   I.forEach(function(i){if(i.r>=4)cnt[i.r]=(cnt[i.r]||0)+1});
   var ks=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});
   if(!ks.length)return null;
   var N=+ks[0],xs=[],fc={},regF={};
+  // text repeated on 3+ pages is a page title or table header, never a group or a name
+  var tp={},tk=function(i){return i.t+'|'+Math.round((i.y||0)/3)};I.forEach(function(i){if(i.r<N)(tp[tk(i)]=tp[tk(i)]||{})[i.p]=1});
+  I.forEach(function(i){if(i.r<N&&Object.keys(tp[tk(i)]).length>=3)i.rep=1});
+  // several text columns before the numbers (e.g. English name, Polish name, pieces, unit, weight)
+  var multi=null,D=I.filter(function(i){return i.r>=N&&i.it});
+  if(D.length>=3){
+    var pts=[];
+    D.forEach(function(i){
+      var cut=i.e+i.r-N,cnt=0;i.lab=[];
+      i.it.forEach(function(it){var tk=it.s.split(' ').filter(function(x){return x&&!/^[•·●▪■]$/.test(x)});
+        if(cnt<cut){var tkn=tk.slice(0,cut-cnt);if(tkn.length){i.lab.push({t:tkn.join(' '),x:it.x});pts.push(it.x)}}
+        cnt+=tk.length});
+    });
+    pts.sort(function(a,b){return a-b});
+    var cl=[];pts.forEach(function(x){var c=cl[cl.length-1];if(c&&x-c.b<=12)c.b=x;else cl.push({a:x,b:x})});
+    cl.forEach(function(c){c.tx=D.map(function(i){return i.lab.filter(function(l){return l.x>=c.a-1&&l.x<=c.b+1}).map(function(l){return l.t}).join(' ')}).filter(Boolean)});
+    cl=cl.filter(function(c){return c.tx.length>=D.length*0.3});
+    if(cl.length>=2){
+      cl.forEach(function(c){
+        var n=c.tx.length,u={};c.tx.forEach(function(t){u[t.toLowerCase()]=1});
+        c.num=c.tx.filter(function(t){return /^[\d\s.,]+$/.test(t)}).length>=0.8*n;
+        c.w=!c.num&&c.tx.filter(function(t){return /^\d+(?:[.,]\d+)? ?(g|ml|kg|l)$/i.test(t)}).length>=0.6*n;
+        c.unit=!c.num&&!c.w&&Object.keys(u).length<=Math.max(3,0.35*n)&&c.tx.join('').length/n<=20;
+        c.pl=c.tx.reduce(function(a,t){return a+(t.match(/[ąćęłńóśźż]/gi)||[]).length+(t.match(/(^| )(z|ze|i|w|na|do|bez|oraz)(?= |$)/gi)||[]).length},0)/n;
+      });
+      var nm=cl.filter(function(c){return !c.num&&!c.w&&!c.unit});
+      if(nm.length){
+        var ch=nm.slice().sort(function(a,b){return b.pl-a.pl||a.a-b.a})[0],wc=cl.filter(function(c){return c.w})[0];
+        multi={a:ch.a,b:ch.b};
+        var inC=function(x){return x>=multi.a-6&&x<=multi.b+6};
+        I.forEach(function(i){
+          if(!i.it)return;
+          if(i.r>=N){
+            i.n0m=i.lab.filter(function(l){return inC(l.x)}).map(function(l){return l.t}).join(' ');
+            if(wc){var wl=i.lab.filter(function(l){return l.x>=wc.a-1&&l.x<=wc.b+1}).map(function(l){return l.t}).join(' ');if(wl)i.wm=wl.replace(/(\d)\s*(g|ml|kg|l)$/i,'$1 $2').toLowerCase()}
+          }else if(i.nn<4){
+            var kept=i.it.filter(function(it){return inC(it.x)});
+            if(!kept.length)i.xo=1;
+            else if(kept.length<i.it.length){var k=kept.map(function(x){return x.s}).join(' ').replace(/\s+/g,' ').trim().split(' ');i.k=k;i.t=k.join(' ');i.x=kept[0].x;i.e=k.length;i.r=0;i.nn=k.filter(function(x){return NUM.test(x)}).length}
+          }
+        });
+        if(wc)multi.w=1;
+      }
+    }
+  }
   I.forEach(function(i){if(i.r>=N&&i.e>0&&i.x!==undefined){xs.push(i.x);fc[i.f]=(fc[i.f]||0)+1}});
-  var namex=xs.length?med(xs):undefined;
+  var namex=multi?multi.a:xs.length?med(xs):undefined;
   Object.keys(fc).forEach(function(f){if(fc[f]>=3)regF[f]=1});
   var nl=function(o){return namex===undefined||o.x===undefined||Math.abs(o.x-namex)<=3};
   var isD=function(j){return !!I[j]&&I[j].r>=N};
@@ -735,11 +797,12 @@ function parseCore(L){
     i=I[q];t=i.t;var wasH=hf;hf=false;
     if(i.r>=N){
       var cut=i.e+i.r-N;
-      i.c='d';i.row={n0:i.k.slice(0,cut).join(' ').trim(),pre:[],suf:[],gn:gname,sb:sub,v:i.k.slice(cut).map(function(x){return num(x.replace('<',''))})};
+      i.c='d';i.row={n0:multi?i.n0m:i.k.slice(0,cut).join(' ').trim(),w:i.wm,pre:[],suf:[],gn:gname,sb:sub,v:i.k.slice(cut).map(function(x){return num(x.replace('<',''))})};
       rows.push(i.row);continue;
     }
     if(i.nn>=4&&(t.match(/(^| )[–—-](?= |$)/g)||[]).length>=3){i.c='d';i.row={n0:t.split(/ [–—-] /)[0].trim(),pre:[],suf:[],gn:gname,sb:sub,v:[],junk:1};rows.push(i.row);continue}
     i.c='b';
+    if(i.rep){i.c='o';continue}
     if((t.match(/porcja/g)||[]).length>=3){if(!lab)lab=labels(t)}
     else if(/^TABELA WARTOŚCI ODŻYWCZYCH/.test(t)){gname=t.replace(/^TABELA WARTOŚCI ODŻYWCZYCH/,'').replace(/[®*]/g,'').replace(/CAFÉ/,'Café').trim();sub=''}
     else if(isHead(t)){gname=pretty(t);sub=''}
@@ -751,11 +814,11 @@ function parseCore(L){
       sub='';
     }
     else if(i.r>=4)skip++;
-    else if(nl(i)&&t.length<90&&!/^\*|www\.|https?:|^\(?\d+\)? ?[A-ZŻ][a-z].*\.$/.test(t))i.c='f';
+    else if(!i.xo&&nl(i)&&t.length<90&&!/^\*|www\.|https?:|^\(?\d+\)? ?[A-ZŻ][a-z].*\.$/.test(t))i.c='f';
     else i.c='o';
   }
   var UNIT=/^(.*?)\s*(\d+(?:[.,]\d+)?) ?(g|ml|kg|l)$/i;
-  if(rows.filter(function(r){return UNIT.test(r.n0)}).length>=rows.length*0.6)rows.forEach(function(r){var u=r.n0.match(UNIT);if(u){r.n0=u[1].trim();r.w=u[2]+' '+u[3].toLowerCase()}});
+  if(!(multi&&multi.w)&&rows.filter(function(r){return UNIT.test(r.n0)}).length>=rows.length*0.6)rows.forEach(function(r){var u=r.n0.match(UNIT);if(u){r.n0=u[1].trim();r.w=u[2]+' '+u[3].toLowerCase()}});
   var near=function(q,s){for(var j=q+s;j>=0&&j<I.length&&I[j].p===I[q].p;j+=s){if(I[j].c==='d')return I[j];if(I[j].c==='b')return null}return null};
   for(q=0;q<I.length;q++){
     i=I[q];if(i.c!=='f')continue;
@@ -862,6 +925,7 @@ async function doPdf(f){
     var L;
     try{L=await read()}catch(e1){if(pdfOld||navigator.onLine===false)throw e1;await loadPdf(true);L=await read()}
     if(!L.length){st.textContent='Ten PDF nie ma warstwy tekstowej (to najpewniej skan), więc nie da się z niego odczytać liczb. Przerób go na CSV w czacie z Claude i wklej wynik tutaj.';return}
+    guessBrand(L);
     PD=parseLines(L);
     if(!PD){st.textContent='Nie rozpoznałem w tym PDF tabeli wartości odżywczych. Przerób go na CSV w czacie z Claude i wklej wynik tutaj.';return}
     drawPdf();
@@ -892,6 +956,20 @@ $('pcsv').onclick=function(){
 if(S.rs.length&&!cur())S.cur=S.rs[0].id;
 lastCat=catKey();
 drawAll();setTab(tab);drawWarn();
+if('serviceWorker' in navigator&&STANDALONE&&!SKROT&&/^https?:$/.test(location.protocol)){
+  $('updrow').hidden=false;
+  $('updchk').onclick=async function(){
+    var b=this,done=function(t){b.textContent=t;setTimeout(function(){b.disabled=false;b.textContent='Sprawdź aktualizację'},3500)};
+    b.disabled=true;b.textContent='Sprawdzam…';
+    try{
+      var res=await fetch('./index.html?v='+Date.now(),{cache:'no-store'});if(!res.ok)throw 0;
+      var m=(await res.text()).match(/APP_VER='([^']+)'/),v=m&&m[1];
+      if(!v)return done('Nie udało się sprawdzić wersji');
+      if(v===APP_VER)return done('Masz najnowszą wersję '+v);
+      b.textContent='Pobieram wersję '+v+'…';location.replace(location.pathname+'?v='+Date.now());
+    }catch(e){done('Brak połączenia z internetem')}
+  };
+}
 try{var lv=localStorage.getItem('kalorie-ver');localStorage.setItem('kalorie-ver',APP_VER);if(lv&&lv!==APP_VER)setTimeout(function(){toast('Zaktualizowano aplikację do wersji '+APP_VER+'.',0)},500)}catch(e){}
 </script>
 <script>
